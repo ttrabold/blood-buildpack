@@ -1,0 +1,46 @@
+namespace hello_web
+
+/// The port Cloud Foundry assigns in $PORT, or 8080 when it is unset or not a port.
+fn port_from(value: Option<str>) -> u16 {
+    let text = value ?? "8080"
+    let port = std.num.parse_u64(text) ?? 8080
+    if port == 0 || port > 65535 { 8080 } else { port.to_u16() }
+}
+
+layer App.Hello: http.App {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", 0)?
+        b.add(.Get, "/health", 1)?
+        b.add(.Get, "/hello/{name}", 2)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(answer) { return answer }
+        match req.route_id {
+            1 => http.Response.text(200, "ok\n")
+            2 => http.Response.text(200, "hello ${req.param(0) ?? "you"}\n")
+            _ => http.Response.text(200, "Hello from Blood on Cloud Foundry\n")
+        }
+    }
+}
+
+pub fn main() fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host, App.Hello } {
+        let port = port_from(std.sys.Env.var("PORT"))
+        // Cloud Foundry routes traffic to the container's own address, so listen on every address.
+        let listener = http.listen_on(http.ANY_ADDR, port)?
+        defer { std.sys.Net.close(move listener) ?? () }
+        // Cloud Foundry sends SIGTERM and waits 10 seconds before it kills the app.
+        let signals = std.sys.Signals.open([.Int, .Term])?
+        defer signals.close() ?? ()
+        std.sys.Stdio.eprintln("listening on port $port")
+        http.serve_on_signals(listener, signals, http.ServeOptions {}, { _ => .Continue })?
+    }
+}
+
+test "the port comes from the environment" {
+    assert port_from(.Some("9000")) == 9000
+    assert port_from(.None) == 8080
+    assert port_from(.Some("nope")) == 8080
+    assert port_from(.Some("70000")) == 8080
+}

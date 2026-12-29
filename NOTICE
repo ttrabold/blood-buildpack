@@ -1,0 +1,7 @@
+blood-buildpack
+Copyright 2026 the blood-buildpack authors
+
+Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+The cached buildpack zip also contains Blood (MIT license, included in its archive) and Clang and LLD
+from the LLVM project (Apache License 2.0 with LLVM Exceptions, https://llvm.org/LICENSE.txt).

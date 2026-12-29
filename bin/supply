@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# bin/supply BUILD_DIR CACHE_DIR DEPS_DIR DEPS_IDX
+# Installs Blood and Clang into DEPS_DIR/DEPS_IDX.
+set -euo pipefail
+# shellcheck source=lib/common.sh
+. "$(dirname "$0")/../lib/common.sh"
+
+build_dir=$1 cache_dir=$2 dep_dir=$3/$4
+downloads=$cache_dir/downloads
+version=$(blood_version "$build_dir")
+
+[ "$(uname -m)" = x86_64 ] || fail "This buildpack supports x86_64 only, not $(uname -m)"
+
+mkdir -p "$downloads" "$dep_dir/bin"
+
+# Prints the path of an archive: from the buildpack itself, else from the cache, else downloaded.
+locate() { # archive fetch_command...
+  local archive=$1
+  shift
+  if [ -f "$BUILDPACK_DIR/dependencies/$archive" ]; then
+    echo "$BUILDPACK_DIR/dependencies/$archive"
+    return
+  fi
+  if [ ! -f "$downloads/$archive" ]; then
+    info "Downloading $archive" >&2
+    "$@" "$downloads/$archive"
+  fi
+  echo "$downloads/$archive"
+}
+
+blood_name=$(blood_archive "$version")
+clang_name=$(clang_archive)
+
+step "Installing Blood $version"
+archive=$(locate "$blood_name" fetch_blood "$version")
+mkdir -p "$dep_dir/blood"
+tar -xzf "$archive" -C "$dep_dir/blood" --no-same-owner
+
+step "Installing Clang $CLANG_VERSION"
+archive=$(locate "$clang_name" fetch_clang)
+mkdir -p "$dep_dir/clang"
+tar -xzf "$archive" -C "$dep_dir/clang" --no-same-owner
+
+# Drop archives of versions this app no longer uses.
+find "$downloads" -mindepth 1 ! -name "$blood_name" ! -name "$clang_name" -delete
+
+ln -sfn ../blood/blood "$dep_dir/bin/blood"
+for tool in clang ld.lld; do ln -sfn "../clang/bin/$tool" "$dep_dir/bin/$tool"; done
+
+cat > "$dep_dir/config.yml" <<YML
+name: blood
+version: "$(cat "$BUILDPACK_DIR/VERSION")"
+config:
+  blood_version: "$version"
+  clang_version: "$CLANG_VERSION"
+YML

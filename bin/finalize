@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# bin/finalize BUILD_DIR CACHE_DIR DEPS_DIR DEPS_IDX [PROFILE_DIR]
+# Compiles the app, then removes the toolchain so that it does not end up in the droplet.
+set -euo pipefail
+# shellcheck source=lib/common.sh
+. "$(dirname "$0")/../lib/common.sh"
+
+build_dir=$1 cache_dir=$2 deps_dir=$3 dep_dir=$3/$4
+profile_dir=${5:-$build_dir/.profile.d}
+out=$build_dir/.blood-buildpack/app
+
+# What earlier buildpacks supplied is available to the build and to the running app.
+mkdir -p "$profile_dir"
+for dir in "$deps_dir"/*/; do
+  idx=$(basename "$dir")
+  if [ -d "$dir/bin" ]; then PATH=$dir/bin:$PATH; fi
+  if [ -d "$dir/lib" ]; then
+    export LIBRARY_PATH=$dir/lib${LIBRARY_PATH:+:$LIBRARY_PATH}
+    export LD_LIBRARY_PATH=$dir/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+  fi
+  [ "$dir" = "$dep_dir/" ] && continue
+  for script in "$dir"/profile.d/*; do
+    if [ -f "$script" ]; then cp "$script" "$profile_dir/${idx}_$(basename "$script")"; fi
+  done
+done
+cat > "$profile_dir/000_blood_supplied.sh" <<'SH'
+for dir in "$DEPS_DIR"/*/; do
+  if [ -d "${dir}bin" ]; then export PATH="${dir}bin:$PATH"; fi
+  if [ -d "${dir}lib" ]; then export LD_LIBRARY_PATH="${dir}lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+done
+unset dir
+SH
+
+export PATH=$dep_dir/bin:$PATH
+export BLOOD_CC=$dep_dir/clang/bin/clang
+export BLOOD_TOOLCHAIN=local # supply already chose the version
+
+work=$(mktemp -d)
+export BLOOD_CACHE_DIR=$work/cache
+mkdir -p "$BLOOD_CACHE_DIR"
+
+cd "$build_dir"
+if [ -d .blood-pkgs ]; then
+  info "Using the packages in .blood-pkgs"
+  # Blood refuses a package cache inside the project, so move it out.
+  cp -r .blood-pkgs "$work/pkgs"
+  chmod -R u+w .blood-pkgs
+  rm -rf .blood-pkgs
+  export BLOOD_PKG_CACHE=$work/pkgs
+else
+  export BLOOD_PKG_CACHE=$cache_dir/pkgs
+  mkdir -p "$BLOOD_PKG_CACHE"
+fi
+
+if [ -f package.lock ]; then
+  step "Fetching Blood packages"
+  blood pkg fetch 2>&1 | indent
+elif grep -qE '^[^/]*\bDep[[:space:]]*\{' package.blood workspace.blood 2>/dev/null; then
+  step "Resolving Blood packages"
+  warn "No package.lock found. Run 'blood pkg lock' and push the file to pin your dependencies."
+  blood pkg lock 2>&1 | indent
+fi
+
+step "Compiling${BLOOD_ENTRY:+ $BLOOD_ENTRY}"
+mkdir -p "$(dirname "$out")"
+# BLOOD_BUILD_FLAGS is split into words on purpose.
+# shellcheck disable=SC2086
+blood build ${BLOOD_ENTRY:+"$BLOOD_ENTRY"} ${BLOOD_BUILD_FLAGS:-} -o "$out" 2>&1 | indent
+[ -x "$out" ] || fail "blood build did not produce a program"
+info "Built .blood-buildpack/app ($(du -h "$out" | cut -f1))"
+
+cd /
+# Blood makes its package and store folders read-only.
+chmod -R u+w "$work" "$dep_dir"
+rm -rf "$work" "$dep_dir"/{bin,blood,clang}

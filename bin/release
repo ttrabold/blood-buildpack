@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# bin/release BUILD_DIR
+cat <<'YML'
+---
+default_process_types:
+  web: ./.blood-buildpack/app
+YML

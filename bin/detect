@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# bin/detect BUILD_DIR
+set -euo pipefail
+
+if [ -f "$1/package.blood" ] || [ -f "$1/workspace.blood" ]; then
+  echo "blood $(cat "$(dirname "$0")/../VERSION")"
+else
+  echo "no package.blood or workspace.blood in the app's root folder" >&2
+  exit 1
+fi
