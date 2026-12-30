@@ -1,0 +1,84 @@
+# Builds and tests the buildpack on every push and pull request. On main, it also publishes a
+# release when VERSION holds a version that has not been released yet.
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the zips
+        run: |
+          version=$(cat VERSION)
+          mkdir dist
+          ./scripts/package.sh "dist/blood-buildpack-v$version.zip"
+          ./scripts/package.sh --cached "dist/blood-buildpack-cached-v$version.zip"
+          cd dist && sha256sum ./*.zip | sed 's# \./# #' | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          compression-level: 0
+          retention-days: 7
+
+  test:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { stack: cflinuxfs5, zip: blood-buildpack-cached }
+          - { stack: cflinuxfs4, zip: blood-buildpack-cached }
+          - { stack: cflinuxfs5, zip: blood-buildpack }
+    name: test (${{ matrix.stack }}, ${{ matrix.zip }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Stage and start the sample app
+        env:
+          STACK_IMAGE: cloudfoundry/${{ matrix.stack }}
+          ZIP: ${{ matrix.zip }}
+        run: ./scripts/test.sh "dist/$ZIP-v$(cat VERSION).zip"
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Publish the release, unless this version is already out
+        run: |
+          tag=v$(cat VERSION)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released. Change VERSION to publish a new release."
+            exit 0
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes dist/*

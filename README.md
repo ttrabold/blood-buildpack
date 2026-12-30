@@ -12,24 +12,25 @@ Your app needs a `package.blood` (or `workspace.blood`) in its root folder, and 
 all addresses, on the port in `$PORT`. [`fixtures/hello-web`](fixtures/hello-web) is a complete
 example. Note that `http.serve` listens on 127.0.0.1 only: use `http.ANY_ADDR`, as the example does.
 
-As a platform admin, build the zip and install it:
+Download a zip from the [latest release](https://github.com/ttrabold/blood-buildpack/releases/latest).
+As a platform admin, install it for everyone:
 
 ```sh
-./scripts/package.sh --cached
 cf create-buildpack blood blood-buildpack-cached-v0.2.0.zip 99 --enable
 cd fixtures/hello-web && cf push
 ```
 
-Without admin rights, push with the repository's URL. Cloud Foundry must be able to read it, so this
-needs a public repository or credentials in the URL:
+Without admin rights, push with the URL of the zip, or with the URL of this repository:
 
 ```sh
-cf push my-app -b https://github.com/ttrabold/blood-buildpack.git -s cflinuxfs5
+cf push my-app -s cflinuxfs5 \
+  -b https://github.com/ttrabold/blood-buildpack/releases/download/v0.2.0/blood-buildpack-cached-v0.2.0.zip
+cf push my-app -s cflinuxfs5 -b https://github.com/ttrabold/blood-buildpack.git
 ```
 
 ## Online or cached
 
-| | `package.sh` or Git URL | `package.sh --cached` |
+| | `blood-buildpack` zip or Git URL | `blood-buildpack-cached` zip |
 |---|---|---|
 | Size | A few KB | About 230 MB |
 | Staging downloads | Blood (144 MB) and LLVM (1 GB) from github.com on the first push; cached after that | Nothing, for the default Blood version |
@@ -82,7 +83,14 @@ This stages the example in the real `cloudfoundry/cflinuxfs5` image with Cloud F
 and launcher, starts it and sends it requests. It needs Docker, Go, git and unzip.
 To test on cflinuxfs4, set `STACK_IMAGE=cloudfoundry/cflinuxfs4`.
 
-It has not been tested on a real Cloud Foundry installation yet.
+The buildpack has not been tested on a real Cloud Foundry installation yet.
+
+## Release it
+
+Change `VERSION` and push to `main`. The [workflow](.github/workflows/release.yml) builds both zips,
+tests them on cflinuxfs5 and cflinuxfs4, and publishes them as a release with checksums. Pushes that
+leave `VERSION` unchanged are only built and tested. To build the zips yourself, run
+`./scripts/package.sh` or `./scripts/package.sh --cached`.
 
 ## License
 
