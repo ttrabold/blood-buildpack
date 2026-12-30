@@ -5,6 +5,7 @@
 # network, which needs a zip made with `package.sh --cached`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+scripts=$PWD/scripts
 
 STACK_IMAGE=${STACK_IMAGE:-cloudfoundry/cflinuxfs5}
 LIFECYCLE_REV=3e265382f635494751bec801443eb3e404368694
@@ -18,9 +19,10 @@ if [ ! -x "$work/lifecycle/launcher" ]; then
   (
     cd "$work/lifecycle-src"
     git checkout -q "$LIFECYCLE_REV"
-    go mod init code.cloudfoundry.org/buildpackapplifecycle
-    go mod tidy -e
-    CGO_ENABLED=0 go build -o "$work/lifecycle/" ./builder ./launcher
+    # The lifecycle repository has no go.mod of its own. Ours pins every dependency.
+    cp "$scripts/lifecycle"/go.{mod,sum} .
+    # "auto" lets Go fetch the version that go.mod asks for when the installed one is older.
+    GOTOOLCHAIN=auto CGO_ENABLED=0 go build -o "$work/lifecycle/" ./builder ./launcher
   ) >"$work/lifecycle.log" 2>&1 || { cat "$work/lifecycle.log"; exit 1; }
 fi
 
