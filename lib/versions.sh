@@ -11,8 +11,8 @@ BLOOD_SHA256S='
 
 BLOOD_RELEASES=https://github.com/anomalyco/blood/releases/download
 
-# Blood needs Clang 16 or newer to compile and link. cflinuxfs4 has GCC but no Clang. This is
-# LLVM's own build for Ubuntu 22.04, the release that cflinuxfs4 is based on.
+# Blood needs Clang 16 or newer to compile and link. The Cloud Foundry stacks have GCC but no Clang.
+# This is LLVM's own build for Ubuntu 22.04 (cflinuxfs4), which also runs on 24.04 (cflinuxfs5).
 CLANG_VERSION=17.0.6
 CLANG_URL=https://github.com/llvm/llvm-project/releases/download/llvmorg-17.0.6/clang+llvm-17.0.6-x86_64-linux-gnu-ubuntu-22.04.tar.xz
 CLANG_SHA256=884ee67d647d77e58740c1e645649e29ae9e8a6fe87c1376be0f3a30f3cc9ab3

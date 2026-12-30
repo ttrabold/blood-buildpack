@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # scripts/test.sh [BUILDPACK.zip]
-# Stages and starts fixtures/hello-web in the cflinuxfs4 image, with the builder and launcher that
+# Stages and starts fixtures/hello-web in the cflinuxfs5 image, with the builder and launcher that
 # Cloud Foundry itself uses. Needs Docker, Go, git and unzip. Set OFFLINE=1 to stage without a
 # network, which needs a zip made with `package.sh --cached`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-STACK_IMAGE=${STACK_IMAGE:-cloudfoundry/cflinuxfs4}
+STACK_IMAGE=${STACK_IMAGE:-cloudfoundry/cflinuxfs5}
 LIFECYCLE_REV=3e265382f635494751bec801443eb3e404368694
 work=${WORK_DIR:-$PWD/.test}
 mkdir -p "$work"

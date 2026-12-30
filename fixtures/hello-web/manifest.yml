@@ -3,7 +3,7 @@ applications:
   - name: blood-hello-web
     memory: 64M
     disk_quota: 256M
-    stack: cflinuxfs4
+    stack: cflinuxfs5
     buildpacks:
       - blood
     health-check-type: http

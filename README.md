@@ -16,7 +16,7 @@ As a platform admin, build the zip and install it:
 
 ```sh
 ./scripts/package.sh --cached
-cf create-buildpack blood blood-buildpack-cached-v0.1.0.zip 99 --enable
+cf create-buildpack blood blood-buildpack-cached-v0.2.0.zip 99 --enable
 cd fixtures/hello-web && cf push
 ```
 
@@ -24,7 +24,7 @@ Without admin rights, push with the repository's URL. Cloud Foundry must be able
 needs a public repository or credentials in the URL:
 
 ```sh
-cf push my-app -b https://github.com/ttrabold/blood-buildpack.git -s cflinuxfs4
+cf push my-app -b https://github.com/ttrabold/blood-buildpack.git -s cflinuxfs5
 ```
 
 ## Online or cached
@@ -68,8 +68,9 @@ A `command` in `manifest.yml` or a `Procfile` replaces the start command, which 
 | `bin/finalize` | Fetches packages, compiles the app, and removes the compilers from the droplet |
 | `bin/release` | Prints the start command |
 
-The stack is cflinuxfs4 on x86_64. It has GCC but no Clang, and Blood needs Clang 16 or newer, so the
-buildpack adds LLVM's own 17.0.6 build. Versions and checksums are in `lib/versions.sh`.
+The target stack is cflinuxfs5 on x86_64; cflinuxfs4 works too. Both have GCC but no Clang, and Blood
+needs Clang 16 or newer, so the buildpack adds LLVM's own 17.0.6 build. Versions and checksums are in
+`lib/versions.sh`.
 
 ## Test it
 
@@ -77,8 +78,9 @@ buildpack adds LLVM's own 17.0.6 build. Versions and checksums are in `lib/versi
 ./scripts/test.sh
 ```
 
-This stages the example in the real `cloudfoundry/cflinuxfs4` image with Cloud Foundry's own builder
+This stages the example in the real `cloudfoundry/cflinuxfs5` image with Cloud Foundry's own builder
 and launcher, starts it and sends it requests. It needs Docker, Go, git and unzip.
+To test on cflinuxfs4, set `STACK_IMAGE=cloudfoundry/cflinuxfs4`.
 
 It has not been tested on a real Cloud Foundry installation yet.
 
